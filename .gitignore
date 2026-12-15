@@ -1,0 +1,32 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+.venv/
+venv/
+
+.env
+.env.*
+!.env.example
+
+# Тестирование 
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Линтеры и проверки типов
+.ruff_cache/
+.mypy_cache/
+
+# IDE
+.vscode/
+.idea/
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
