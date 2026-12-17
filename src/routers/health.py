@@ -3,7 +3,7 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-router = APIRouter(tags=["health"])
+router = APIRouter(tags=["system"])
 
 
 class HealthResponse(BaseModel):
@@ -13,7 +13,7 @@ class HealthResponse(BaseModel):
 @router.get(
     "/health",
     response_model=HealthResponse,
-    operation_id="health",
+    operation_id="healthCheck",
 )
 async def health() -> HealthResponse:
     return HealthResponse()
