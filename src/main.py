@@ -7,6 +7,7 @@ from src.routers.auth import router as auth_router
 from src.routers.booking import availability_router
 from src.routers.booking import router as booking_router
 from src.routers.health import router as health_router
+from src.routers.report import router as report_router
 from src.routers.resource import router as resource_router
 
 settings = get_settings()
@@ -43,3 +44,5 @@ app.include_router(
 
 app.include_router(booking_router, prefix=settings.api_prefix)
 app.include_router(availability_router, prefix=settings.api_prefix)
+
+app.include_router(report_router, prefix=settings.api_prefix)

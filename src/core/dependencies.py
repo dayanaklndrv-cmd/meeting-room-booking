@@ -15,6 +15,7 @@ from src.repositories.resource import ResourceRepository
 from src.repositories.user import UserRepository
 from src.services.auth import AuthService
 from src.services.booking import BookingService
+from src.services.report import ReportService
 from src.services.resource import ResourceService
 
 bearer_scheme = HTTPBearer(
@@ -127,3 +128,12 @@ BookingServiceDep = Annotated[
     BookingService,
     Depends(get_booking_service),
 ]
+
+
+async def get_report_service(
+    session: Annotated[AsyncSession, Depends(get_session)],
+):
+    return ReportService(session)
+
+
+ReportServiceDep = Annotated[ReportService, Depends(get_report_service)]

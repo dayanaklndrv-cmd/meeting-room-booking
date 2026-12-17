@@ -55,7 +55,7 @@ class IsolatedEnvironment:
                 "-U", "booking_user",
                 "-d", "meeting_booking_test",
                 "-c",
-                "TRUNCATE idempotency_keys, bookings, resources RESTART IDENTITY CASCADE;",
+                "TRUNCATE utilization_reports, idempotency_keys, bookings, resources RESTART IDENTITY CASCADE;",
             ],
             check=True,
             stdout=subprocess.DEVNULL,

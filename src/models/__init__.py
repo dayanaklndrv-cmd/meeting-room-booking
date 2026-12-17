@@ -11,3 +11,7 @@ __all__ = [
     "User",
     "UserRole",
 ]
+
+from src.models.report import UtilizationReport
+
+__all__ += ["UtilizationReport"]
