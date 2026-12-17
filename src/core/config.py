@@ -25,6 +25,12 @@ class Settings(BaseSettings):
     database_max_overflow: int = Field(default=20, ge=0)
     database_pool_timeout: float = Field(default=10.0, gt=0)
 
+    calendar_base_url: str = "https://isdayoff.ru/"
+    calendar_connect_timeout: float = Field(default=1.0, gt=0)
+    calendar_read_timeout: float = Field(default=2.0, gt=0)
+    booking_expiration_seconds: int = Field(default=900, ge=1)
+    expiration_check_interval: float = Field(default=30.0, gt=0)
+
     jwt_secret_key: SecretStr
 
     jwt_algorithm: Literal["HS256"] = "HS256"
