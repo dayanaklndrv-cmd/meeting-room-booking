@@ -9,10 +9,12 @@ from fastapi.security import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import UnauthorizedError
-from src.db.session import session_factory
+from src.db.session import get_session, session_factory
 from src.models.user import User
+from src.repositories.resource import ResourceRepository
 from src.repositories.user import UserRepository
 from src.services.auth import AuthService
+from src.services.resource import ResourceService
 
 bearer_scheme = HTTPBearer(
     scheme_name="bearerAuth",
@@ -52,12 +54,22 @@ async def get_current_user(
         HTTPAuthorizationCredentials | None,
         Depends(bearer_scheme),
     ],
-    service: AuthServiceDep,
+    request: Request,
 ) -> User:
     if credentials is None:
         raise UnauthorizedError("Необходим токен доступа")
 
-    return await service.get_current_user(credentials.credentials)
+    async with session_factory() as session:
+        repository = UserRepository(session)
+
+        service = AuthService(
+            user_repository=repository,
+            dummy_password_hash=(request.app.state.dummy_password_hash),
+        )
+
+        user = await service.get_current_user(credentials.credentials)
+
+    return user
 
 
 CurrentUserDep = Annotated[
@@ -77,4 +89,24 @@ async def get_current_admin(
 CurrentAdminDep = Annotated[
     User,
     Depends(get_current_admin),
+]
+
+
+async def get_resource_service(
+    session: Annotated[
+        AsyncSession,
+        Depends(get_session),
+    ],
+) -> ResourceService:
+    repository = ResourceRepository(session)
+
+    return ResourceService(
+        session=session,
+        repository=repository,
+    )
+
+
+ResourceServiceDep = Annotated[
+    ResourceService,
+    Depends(get_resource_service),
 ]
