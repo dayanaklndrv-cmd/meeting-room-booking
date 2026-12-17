@@ -23,10 +23,7 @@ env = {
     "CALENDAR_STUB_URL": "http://127.0.0.1:9000",
 }
 
-os.environ.update({
-    "BASE_URL": env["BASE_URL"],
-    "CALENDAR_STUB_URL": env["CALENDAR_STUB_URL"],
-})
+
 
 
 class IsolatedEnvironment:

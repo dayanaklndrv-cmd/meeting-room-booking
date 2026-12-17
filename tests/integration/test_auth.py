@@ -217,7 +217,8 @@ async def test_token_openapi_contract(
     assert response.status_code == 200
 
     schema = response.json()
-    operation = schema["paths"][TOKEN_PATH]["post"]
+    assert schema["servers"][0]["url"].endswith("/api/v1")
+    operation = schema["paths"]["/auth/token"]["post"]
 
     assert operation["operationId"] == "issueToken"
 

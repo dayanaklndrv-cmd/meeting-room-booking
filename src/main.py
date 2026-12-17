@@ -46,3 +46,13 @@ app.include_router(booking_router, prefix=settings.api_prefix)
 app.include_router(availability_router, prefix=settings.api_prefix)
 
 app.include_router(report_router, prefix=settings.api_prefix)
+
+
+from src.core.openapi import configure_openapi
+
+configure_openapi(app)
+
+
+from src.core.openapi import configure_openapi
+
+configure_openapi(app)
