@@ -1,13 +1,13 @@
 import asyncio
 import logging
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import update
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.core.config import get_settings
 from src.db.session import session_factory
-from src.models.booking import Booking
+from src.repositories.booking import BookingRepository
 
 logger = logging.getLogger(__name__)
 
@@ -18,28 +18,24 @@ async def expire_pending_bookings() -> None:
     cutoff = datetime.now(UTC) - timedelta(seconds=settings.booking_expiration_seconds)
 
     async with session_factory() as session, session.begin():
-        await session.execute(
-            update(Booking)
-            .where(
-                Booking.status == "pending",
-                Booking.created_at <= cutoff,
-            )
-            .values(status="cancelled")
-        )
+        await BookingRepository(session).expire(cutoff)
 
 
-async def expiration_worker() -> None:
+async def expiration_worker(stop: asyncio.Event) -> None:
     settings = get_settings()
 
-    while True:
+    while not stop.is_set():
         try:
             await expire_pending_bookings()
         except asyncio.CancelledError:
             raise
-        except SQLAlchemyError as error:
+        except (SQLAlchemyError, OSError, TimeoutError) as error:
             logger.error(
                 "Expiration worker failed: %s",
                 type(error).__name__,
             )
 
-        await asyncio.sleep(settings.expiration_check_interval)
+        with suppress(TimeoutError):
+            await asyncio.wait_for(
+                stop.wait(), timeout=settings.expiration_check_interval
+            )

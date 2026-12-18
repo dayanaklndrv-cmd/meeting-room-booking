@@ -7,7 +7,7 @@ router = APIRouter(tags=["system"])
 
 
 class HealthResponse(BaseModel):
-    status: Literal["ok"] = "ok"
+    status: Literal["ok"]
 
 
 @router.get(
@@ -16,4 +16,4 @@ class HealthResponse(BaseModel):
     operation_id="healthCheck",
 )
 async def health() -> HealthResponse:
-    return HealthResponse()
+    return HealthResponse(status="ok")

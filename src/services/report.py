@@ -43,27 +43,19 @@ class ReportService:
             if resource is None:
                 raise NotFoundError()
 
-            bookings = await self.repository.bookings(
+            pending_count, booking_count, seconds = await self.repository.occupancy(
                 payload.resource_id,
                 payload.starts_at,
                 payload.ends_at,
             )
 
-            if any(b.status == "pending" for b in bookings):
+            if pending_count:
                 raise InvalidStateError("В периоде есть неподтверждённые брони")
-
-            seconds = sum(
-                (
-                    min(b.ends_at, payload.ends_at)
-                    - max(b.starts_at, payload.starts_at)
-                ).total_seconds()
-                for b in bookings
-            )
 
             report = await self.repository.create(
                 **payload.model_dump(),
-                occupied_hours=round(seconds / 3600, 6),
-                booking_count=len(bookings),
+                occupied_hours=round(float(seconds) / 3600, 6),
+                booking_count=booking_count,
             )
 
             return ReportResponse.model_validate(report)

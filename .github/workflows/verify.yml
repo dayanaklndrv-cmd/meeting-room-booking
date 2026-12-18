@@ -1,0 +1,54 @@
+name: Verify booking service
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install locked dependencies
+        run: pip install -r requirements-lock.txt
+      - name: Lint and format
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Configure fresh test deployment
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import secrets
+          template = Path(".env.example").read_text()
+          password = secrets.token_hex(24)
+          template = template.replace("POSTGRES_PASSWORD=CHANGE_ME", f"POSTGRES_PASSWORD={password}")
+          template = template.replace("booking_user:CHANGE_ME@", f"booking_user:{password}@")
+          template = template.replace("JWT_SECRET_KEY=CHANGE_ME", f"JWT_SECRET_KEY={secrets.token_hex(32)}")
+          Path(".env").write_text(template)
+          PY
+          docker compose up --build -d --wait
+      - name: Verify migrations
+        run: |
+          docker compose exec -T app alembic current
+          docker compose exec -T app alembic check
+      - name: Unit and database integration tests
+        run: python -m pytest tests/unit tests/integration -q
+      - name: Acceptance tests, two consecutive runs
+        run: |
+          python -m pytest tests/acceptance -q
+          python -m pytest tests/acceptance -q
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail=100
+      - name: Dispose CI deployment
+        if: always()
+        run: docker compose down -v

@@ -31,7 +31,7 @@ async def verify_password(
 
 def create_access_token(user_id: int) -> str:
     """Create a signed JWT access token."""
-    if user_id <= 0:
+    if not 1 <= user_id <= 2**63 - 1:
         raise ValueError("User ID must be positive")
 
     settings = get_settings()
@@ -82,7 +82,7 @@ def decode_access_token(token: str) -> int:
     except (ValueError, TypeError) as error:
         raise jwt.InvalidTokenError("Invalid token subject") from error
 
-    if user_id <= 0:
+    if not 1 <= user_id <= 2**63 - 1:
         raise jwt.InvalidTokenError("Invalid user ID")
 
     return user_id

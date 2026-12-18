@@ -11,7 +11,13 @@ class ResourceRepository:
     async def get_by_id(
         self,
         resource_id: int,
+        *,
+        lock: bool = False,
     ) -> Resource | None:
+        if lock:
+            return await self.session.scalar(
+                select(Resource).where(Resource.id == resource_id).with_for_update()
+            )
         return await self.session.get(
             Resource,
             resource_id,

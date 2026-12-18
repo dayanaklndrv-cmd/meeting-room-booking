@@ -27,6 +27,8 @@ tags:
     description: Брони
   - name: system
     description: Служебные операции
+  - name: reports
+    description: Отчёты по загрузке переговорок
 
 paths:
 

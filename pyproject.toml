@@ -2,3 +2,11 @@
 testpaths = ["tests"]
 asyncio_mode = "strict"
 asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+# The instructor's acceptance scenarios are kept byte-for-byte unchanged.
+extend-exclude = [
+    "tests/acceptance/test_contract.py",
+    "tests/acceptance/test_hard.py",
+    "tests/acceptance/test_rules.py",
+]

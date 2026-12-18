@@ -18,6 +18,10 @@ engine = create_async_engine(
     pool_timeout=settings.database_pool_timeout,
     pool_pre_ping=True,
     hide_parameters=True,
+    connect_args={
+        "timeout": settings.database_connect_timeout,
+        "command_timeout": settings.database_command_timeout,
+    },
 )
 
 session_factory = async_sessionmaker(

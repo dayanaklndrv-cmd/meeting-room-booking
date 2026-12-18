@@ -10,6 +10,7 @@ from src.models.booking import Booking
 from src.models.report import UtilizationReport
 from src.models.resource import Resource
 from src.models.user import User
+from tests.contract_helpers import assert_response_schema
 
 pytestmark = pytest.mark.asyncio
 URL = "/api/v1/utilization-reports"
@@ -87,6 +88,7 @@ async def test_empty_report(api_client, report_data):
         URL, json=payload, headers=await headers(api_client)
     )
     assert response.status_code == 201, response.text
+    assert_response_schema(response, "/utilization-reports", "post")
     assert response.json()["occupied_hours"] == 0
     assert response.json()["booking_count"] == 0
 
@@ -99,6 +101,7 @@ async def test_report_persistence(api_client, report_data):
     result = await api_client.get(created.headers["Location"], headers=auth)
     assert result.status_code == 200
     assert result.json() == created.json()
+    assert_response_schema(result, "/utilization-reports/{report_id}", "get")
 
 
 async def test_confirmed_hours_clipped(api_client, report_data):
@@ -147,3 +150,64 @@ async def test_invalid_period(api_client, report_data):
         URL, json=payload, headers=await headers(api_client)
     )
     assert response.status_code == 422
+
+
+async def test_report_ignores_pending_outside_report_period(api_client, report_data):
+    payload, user_id, start = report_data
+    async with session_factory() as session, session.begin():
+        session.add(
+            Booking(
+                resource_id=payload["resource_id"],
+                user_id=user_id,
+                starts_at=start + timedelta(hours=4),
+                ends_at=start + timedelta(hours=5),
+                status="pending",
+            )
+        )
+    response = await api_client.post(
+        URL, json=payload, headers=await headers(api_client)
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["occupied_hours"] == 0
+    assert response.json()["booking_count"] == 0
+
+
+async def test_report_sums_multiple_confirmed_intervals(api_client, report_data):
+    payload, user_id, start = report_data
+    async with session_factory() as session, session.begin():
+        session.add_all(
+            [
+                Booking(
+                    resource_id=payload["resource_id"],
+                    user_id=user_id,
+                    starts_at=start + timedelta(minutes=offset),
+                    ends_at=start + timedelta(minutes=offset + duration),
+                    status="confirmed",
+                )
+                for offset, duration in [(0, 30), (120, 90), (240, 30)]
+            ]
+        )
+    response = await api_client.post(
+        URL, json=payload, headers=await headers(api_client)
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["booking_count"] == 2
+    assert response.json()["occupied_hours"] == 2
+
+
+async def test_report_rejects_invalid_row_at_database_level(report_data):
+    from sqlalchemy.exc import IntegrityError
+
+    payload, _, start = report_data
+    with pytest.raises(IntegrityError):
+        async with session_factory() as session, session.begin():
+            session.add(
+                UtilizationReport(
+                    resource_id=payload["resource_id"],
+                    starts_at=start,
+                    ends_at=start + timedelta(hours=1),
+                    occupied_hours=-1,
+                    booking_count=0,
+                )
+            )
+            await session.flush()

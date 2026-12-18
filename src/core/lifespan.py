@@ -2,7 +2,7 @@ import asyncio
 import logging
 import secrets
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
-    worker = None
+    stop = asyncio.Event()
 
     logger.info("Application startup")
 
@@ -35,17 +35,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 pool=2.0,
             ),
         ) as client:
-            app.state.calendar = CalendarClient(client)
+            app.state.calendar = CalendarClient(
+                client,
+                ttl=settings.calendar_cache_ttl_seconds,
+                failure_ttl=settings.calendar_failure_ttl_seconds,
+                total_timeout=settings.calendar_total_timeout,
+                max_entries=settings.calendar_cache_max_entries,
+            )
 
-            worker = asyncio.create_task(expiration_worker())
+            worker = asyncio.create_task(expiration_worker(stop), name="expire-pending")
 
             try:
                 yield
             finally:
-                worker.cancel()
-
-                with suppress(asyncio.CancelledError):
-                    await worker
+                stop.set()
+                await worker
 
     finally:
         await dispose_engine()

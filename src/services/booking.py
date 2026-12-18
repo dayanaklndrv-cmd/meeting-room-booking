@@ -128,6 +128,8 @@ class BookingService:
                 raise NonWorkingDayError()
 
             stale = stale or day_stale
+            if day == last_day:
+                break
             day += timedelta(days=1)
 
         try:
@@ -145,6 +147,8 @@ class BookingService:
                         existing.response_location,
                     )
 
+                # Время могло пройти во время внешнего вызова или ожидания блокировки.
+                self.validate_interval(payload)
                 now = datetime.now(UTC)
                 cutoff = now - timedelta(
                     seconds=get_settings().booking_expiration_seconds
@@ -152,7 +156,11 @@ class BookingService:
 
                 await self.repository.expire(cutoff)
 
-                resource = await self.resources.get_by_id(payload.resource_id)
+                # Serialize competing service writes to the same room. The DB
+                # exclusion constraint remains the independent integrity guarantee.
+                resource = await self.resources.get_by_id(
+                    payload.resource_id, lock=True
+                )
 
                 if resource is None:
                     raise NotFoundError()
@@ -172,6 +180,7 @@ class BookingService:
                 if await self.repository.count_active(user_id, now) >= 5:
                     raise BookingLimitReachedError()
 
+                self.validate_interval(payload)
                 booking = await self.repository.create(
                     **payload.model_dump(),
                     user_id=user_id,
@@ -299,6 +308,12 @@ class BookingService:
 
         if resource is None:
             raise NotFoundError()
+
+        if not resource.is_active:
+            return AvailabilityResponse(resource_id=resource_id, date=day, slots=[])
+
+        if day == date.max:
+            raise self.validation_error("date", "Невозможно вычислить конец суток")
 
         start = datetime.combine(day, time.min, tzinfo=MSK)
         end = start + timedelta(days=1)
